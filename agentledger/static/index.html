@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AgentLedger</title>
+  <style>
+    :root { color-scheme: dark; --bg:#0b1017; --panel:#121a24; --line:#253344; --muted:#91a1b5; --text:#edf4fc; --green:#58d6a0; --red:#ff7373; --blue:#79b8ff; }
+    * { box-sizing:border-box }
+    body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 ui-sans-serif,system-ui,sans-serif }
+    header { padding:30px max(24px,calc((100vw - 1180px)/2)); border-bottom:1px solid var(--line); background:linear-gradient(120deg,#101d2b,#10151e) }
+    header h1 { margin:0; font-size:26px; letter-spacing:-.03em }
+    header p { margin:5px 0 0; color:var(--muted) }
+    main { max-width:1180px; margin:24px auto; padding:0 20px; display:grid; gap:18px }
+    .row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px }
+    section,.stat { border:1px solid var(--line); border-radius:12px; background:var(--panel); padding:18px }
+    h2 { font-size:16px; margin:0 0 14px }
+    label { display:block; font-size:13px; color:var(--muted); margin:10px 0 5px }
+    input,textarea,button { width:100%; border:1px solid var(--line); border-radius:7px; color:var(--text); background:#0b1119; padding:10px 11px; font:inherit }
+    textarea { min-height:80px; resize:vertical }
+    button { margin-top:12px; border:0; background:#2463a5; font-weight:650; cursor:pointer }
+    button.secondary { background:#283746 }
+    button.danger { background:#7e343d }
+    button:hover:not(:disabled) { filter:brightness(1.15) }
+    button:focus-visible,input:focus-visible,textarea:focus-visible { outline:2px solid var(--blue); outline-offset:2px }
+    button:disabled { opacity:.45; cursor:not-allowed }
+    .stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px }
+    .stat span { color:var(--muted); font-size:12px; display:block }
+    .stat strong { font-size:20px; display:block; margin-top:5px }
+    .token { overflow-wrap:anywhere; color:var(--green); font:12px/1.6 ui-monospace,monospace; margin-top:12px }
+    pre { margin:0; max-height:430px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:12px/1.6 ui-monospace,monospace; color:#d5e0ed }
+    .event { border-top:1px solid var(--line); padding:12px 0 }
+    .event:first-child { border-top:0 }
+    .event strong { color:var(--blue) }
+    .hint,.status { color:var(--muted); font-size:13px }
+    .good { color:var(--green) }.bad { color:var(--red) }
+    .status { min-height:20px; margin:9px 0 0 }
+    .review { margin-top:10px; padding:12px; border:1px solid var(--line); border-radius:8px; background:#0b1119 }
+    .review pre { margin-top:8px }
+    details summary { cursor:pointer; color:var(--blue); margin-top:10px }
+    .credential { max-height:130px; overflow:auto; user-select:all; margin-top:8px }
+    @media(max-width:720px) { .row,.stats { grid-template-columns:1fr } header { padding:22px 20px } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>AgentLedger</h1>
+    <p>Identity-checked tool calls. Policy before execution. A tamper-evident trail with rollback.</p>
+  </header>
+  <main>
+    <section>
+      <h2>Administrator access</h2>
+      <label for="admin">Admin token</label>
+      <input id="admin" type="password" autocomplete="off" placeholder="Set AGENTLEDGER_ADMIN_TOKEN">
+      <button class="secondary" id="refresh">Refresh ledger and approvals</button>
+      <p class="hint">The token is kept in this tab only and is never saved to browser storage.</p>
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+    </section>
+    <div class="stats">
+      <div class="stat"><span>Ledger integrity</span><strong id="integrity">—</strong></div>
+      <div class="stat"><span>Recorded events</span><strong id="event-count">—</strong></div>
+      <div class="stat"><span>Pending approvals</span><strong id="approval-count">—</strong></div>
+    </div>
+    <div class="row">
+      <section>
+        <h2>Issue a short-lived passport</h2>
+        <label for="owner">Owner / service</label><input id="owner" value="demo-team">
+        <label for="sponsor">Human sponsor</label><input id="sponsor" value="security@example.com">
+        <label for="model">Model version</label><input id="model" value="demo-model-v1">
+        <label for="prompt">Prompt version</label><input id="prompt" value="demo-prompt-v1">
+        <button id="issue">Issue 15-minute demo passport</button>
+        <div id="passport" class="token"></div>
+        <details id="passportDetails" hidden>
+          <summary>Show signed passport</summary>
+          <pre id="passportToken" class="credential"></pre>
+          <button class="secondary" id="copyPassport">Copy passport</button>
+        </details>
+      </section>
+      <section>
+        <h2>Request a reversible file write</h2>
+        <label for="path">Workspace-relative path</label><input id="path" value="demo/hello.txt">
+        <label for="content">New content</label><textarea id="content">AgentLedger demo write</textarea>
+        <button id="write">Submit for human approval</button>
+        <p class="hint">Writes are never executed until approved. The runtime snapshots previous contents before applying them.</p>
+      </section>
+    </div>
+    <div class="row">
+      <section><h2>Approvals</h2><div id="approvals" class="hint">Enter an admin token and refresh.</div></section>
+      <section><h2>Hash-chained action ledger</h2><div id="events" class="hint">Enter an admin token and refresh.</div></section>
+    </div>
+    <section><h2>Passport in this tab</h2><pre id="claims">No passport issued yet.</pre></section>
+  </main>
+  <script>
+    let activePassport = "";
+    const $ = (id) => document.getElementById(id);
+    const adminHeaders = () => ({ "X-Admin-Token": $("admin").value, "Content-Type": "application/json" });
+    const showStatus = (message, error = false) => {
+      $("status").textContent = message;
+      $("status").className = `status ${error ? "bad" : "good"}`;
+    };
+    async function api(path, options = {}) {
+      const response = await fetch(path, options);
+      const body = (response.headers.get("content-type") || "").includes("json")
+        ? await response.json()
+        : { detail: await response.text() };
+      if (!response.ok) throw new Error(body.detail || `HTTP ${response.status}`);
+      return body;
+    }
+    async function refresh() {
+      try {
+        const [verify, events, approvals] = await Promise.all([
+          api("/v1/ledger/verify", { headers: adminHeaders() }),
+          api("/v1/ledger/events?limit=100", { headers: adminHeaders() }),
+          api("/v1/approvals", { headers: adminHeaders() })
+        ]);
+        $("integrity").textContent = verify.valid ? "Verified" : "BROKEN";
+        $("integrity").className = verify.valid ? "good" : "bad";
+        $("event-count").textContent = verify.events_checked;
+        const pending = approvals.filter(item => item.status === "pending");
+        $("approval-count").textContent = pending.length;
+        $("approvals").replaceChildren();
+        if (!approvals.length) $("approvals").textContent = "No approvals yet.";
+        for (const item of approvals) {
+          const box = document.createElement("div");
+          box.className = "event";
+          const title = document.createElement("strong");
+          title.textContent = `${item.tool} · ${item.status}`;
+          const detail = document.createElement("div");
+          detail.textContent = `Agent ${item.agent_id} · ${item.arguments.path || "file write"} · ${item.content_bytes} bytes`;
+          box.append(title, detail);
+          if (item.status === "pending") {
+            const review = document.createElement("button");
+            review.className = "secondary";
+            review.textContent = "Review full write";
+            const approve = document.createElement("button");
+            approve.textContent = "Approve and execute";
+            approve.disabled = true;
+            const deny = document.createElement("button");
+            deny.className = "danger";
+            deny.textContent = "Deny";
+            const reviewPanel = document.createElement("div");
+            reviewPanel.className = "review";
+            reviewPanel.hidden = true;
+            const content = document.createElement("pre");
+            review.onclick = async () => {
+              try {
+                const full = await api(`/v1/approvals/${item.approval_id}`, { headers: adminHeaders() });
+                content.textContent = JSON.stringify(full, null, 2);
+                reviewPanel.replaceChildren(content);
+                reviewPanel.hidden = false;
+                approve.disabled = false;
+                review.textContent = "Refresh reviewed write";
+              } catch (error) { showStatus(error.message, true); }
+            };
+            approve.onclick = () => decide(item.approval_id, "approve");
+            deny.onclick = () => decide(item.approval_id, "deny");
+            box.append(review, reviewPanel, approve, deny);
+          }
+          $("approvals").append(box);
+        }
+        $("events").replaceChildren();
+        for (const item of [...events].reverse()) {
+          const box = document.createElement("div");
+          box.className = "event";
+          const title = document.createElement("strong");
+          title.textContent = `#${item.sequence} ${item.kind}`;
+          const detail = document.createElement("div");
+          detail.textContent = `${new Date(item.created_at).toLocaleString()} · ${JSON.stringify(item.payload)} · hash ${item.event_hash.slice(0, 16)}…`;
+          box.append(title, detail);
+          if (item.kind === "tool_executed" && item.payload.tool === "write_file") {
+            const undo = document.createElement("button");
+            undo.className = "secondary";
+            undo.textContent = "Undo this write";
+            undo.onclick = async () => {
+              if (!window.confirm(`Undo file write #${item.sequence}?`)) return;
+              try {
+                await api(`/v1/actions/${item.sequence}/undo`, { method: "POST", headers: adminHeaders() });
+                showStatus(`Rolled back action #${item.sequence}.`);
+                await refresh();
+              } catch (error) { showStatus(error.message, true); }
+            };
+            box.append(undo);
+          }
+          $("events").append(box);
+        }
+        showStatus("Ledger and approvals loaded.");
+      } catch (error) { showStatus(error.message, true); }
+    }
+    async function decide(id, decision) {
+      if (decision === "approve" && !window.confirm("This will execute the reviewed file write now. Continue?")) return;
+      try {
+        await api(`/v1/approvals/${id}/decision`, {
+          method: "POST", headers: adminHeaders(), body: JSON.stringify({ decision })
+        });
+        showStatus(`Approval ${decision}d.`);
+        await refresh();
+      } catch (error) { showStatus(error.message, true); }
+    }
+    $("refresh").onclick = refresh;
+    $("issue").onclick = async () => {
+      try {
+        const issued = await api("/v1/passports", {
+          method: "POST", headers: adminHeaders(),
+          body: JSON.stringify({
+            owner: $("owner").value, sponsor: $("sponsor").value,
+            model_version: $("model").value, prompt_version: $("prompt").value,
+            permitted_tools: ["write_file", "read_file", "list_files"],
+            data_scopes: ["filesystem:read", "filesystem:write"], expires_in: 900
+          })
+        });
+        activePassport = issued.passport;
+        $("passport").textContent = `Signed passport issued for ${issued.claims.sub} (expires ${new Date(issued.claims.exp * 1000).toLocaleTimeString()}).`;
+        $("passportToken").textContent = activePassport;
+        $("passportDetails").hidden = false;
+        $("claims").textContent = JSON.stringify(issued.claims, null, 2);
+        showStatus("Passport issued and recorded.");
+        await refresh();
+      } catch (error) { showStatus(error.message, true); }
+    };
+    $("write").onclick = async () => {
+      if (!activePassport) return showStatus("Issue a passport in this tab first.", true);
+      try {
+        const result = await api("/v1/tools/call", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${activePassport}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: "write_file",
+            arguments: { path: $("path").value, content: $("content").value }
+          })
+        });
+        showStatus(`Write queued for approval ${result.approval_id}.`);
+        await refresh();
+      } catch (error) { showStatus(error.message, true); }
+    };
+    $("copyPassport").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(activePassport);
+        showStatus("Passport copied. Treat it as a secret bearer credential.");
+      } catch (error) { showStatus(`Could not access clipboard: ${error.message}`, true); }
+    };
+  </script>
+</body>
+</html>

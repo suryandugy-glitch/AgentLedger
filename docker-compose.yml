@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: agentledger
+      POSTGRES_USER: agentledger
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agentledger -d agentledger"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      AGENTLEDGER_ADMIN_TOKEN: ${AGENTLEDGER_ADMIN_TOKEN:?Set AGENTLEDGER_ADMIN_TOKEN in .env}
+      AGENTLEDGER_SIGNING_KEY: ${AGENTLEDGER_SIGNING_KEY:-}
+      AGENTLEDGER_DATABASE_URL: postgresql+psycopg://agentledger:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/agentledger
+      AGENTLEDGER_WORKSPACE: /srv/agentledger/workspace
+      AGENTLEDGER_SNAPSHOTS: /srv/agentledger/data/snapshots
+    ports:
+      - "8000:8000"
+    volumes:
+      - agent-workspace:/srv/agentledger/workspace
+      - agent-snapshots:/srv/agentledger/data/snapshots
+
+volumes:
+  postgres-data:
+  agent-workspace:
+  agent-snapshots:

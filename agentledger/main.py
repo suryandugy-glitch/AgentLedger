@@ -12,7 +12,7 @@ from uuid import uuid4
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -440,6 +440,8 @@ def create_app(
             raise HTTPException(status_code=400, detail="JSON-RPC request must be an object")
         method = payload.get("method")
         request_id = payload.get("id")
+        if payload.get("jsonrpc") != "2.0" or not isinstance(method, str):
+            return {"jsonrpc": "2.0", "id": request_id, "error": {"code": -32600, "message": "invalid request"}}
         if method == "tools/list":
             return {
                 "jsonrpc": "2.0",
@@ -453,14 +455,16 @@ def create_app(
             }
         if method == "tools/call":
             params = payload.get("params", {})
+            if not isinstance(params, dict) or not isinstance(params.get("name"), str):
+                return {"jsonrpc": "2.0", "id": request_id, "error": {"code": -32602, "message": "invalid params"}}
             try:
                 call = ToolCallRequest(name=params["name"], arguments=params.get("arguments", {}))
                 result = run_tool_call(db, call, authorization)
                 return {"jsonrpc": "2.0", "id": request_id, "result": {"content": [{"type": "text", "text": json.dumps(result)}]}}
-            except (KeyError, HTTPException) as exc:
-                code = exc.status_code if isinstance(exc, HTTPException) else -32602
-                message = exc.detail if isinstance(exc, HTTPException) else "tools/call requires params.name"
-                return {"jsonrpc": "2.0", "id": request_id, "error": {"code": code, "message": message}}
+            except ValidationError:
+                return {"jsonrpc": "2.0", "id": request_id, "error": {"code": -32602, "message": "invalid params"}}
+            except HTTPException as exc:
+                return {"jsonrpc": "2.0", "id": request_id, "error": {"code": exc.status_code, "message": exc.detail}}
         return {"jsonrpc": "2.0", "id": request_id, "error": {"code": -32601, "message": "method not found"}}
 
     static_dir = Path(__file__).parent / "static"

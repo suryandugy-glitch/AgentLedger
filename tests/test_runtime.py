@@ -1,3 +1,4 @@
+import pytest
 from sqlalchemy import select
 
 from agentledger.db import LedgerEvent
@@ -198,3 +199,22 @@ def test_mcp_json_rpc_tools_call_uses_same_policy_and_ledger(runtime):
     assert response.json()["id"] == 7
     assert "result" in response.json()
     assert runtime.get("/v1/ledger/verify", headers=ADMIN).json()["valid"] is True
+
+
+@pytest.mark.parametrize(
+    ("payload", "expected_code"),
+    [
+        ({"jsonrpc": "2.0", "id": 8, "method": "tools/call", "params": None}, -32602),
+        ({"jsonrpc": "2.0", "id": 8, "method": "tools/call", "params": []}, -32602),
+        (
+            {"jsonrpc": "2.0", "id": 8, "method": "tools/call", "params": {"name": "list_files", "arguments": []}},
+            -32602,
+        ),
+        ({"jsonrpc": "1.0", "id": 8, "method": "tools/list"}, -32600),
+    ],
+)
+def test_mcp_json_rpc_rejects_malformed_requests_without_server_error(runtime, payload, expected_code):
+    response = runtime.post("/mcp", json=payload)
+
+    assert response.status_code == 200
+    assert response.json()["error"]["code"] == expected_code

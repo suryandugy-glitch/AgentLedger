@@ -3,57 +3,134 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AgentLedger</title>
+  <meta name="description" content="Monitor AgentLedger policy decisions, approvals, and tamper-evident audit events.">
+  <title>AgentLedger · Control plane</title>
   <style>
-    :root { color-scheme: dark; --bg:#0b1017; --panel:#121a24; --line:#253344; --muted:#91a1b5; --text:#edf4fc; --green:#58d6a0; --red:#ff7373; --blue:#79b8ff; }
+    :root {
+      color-scheme: dark;
+      --bg:#080d14; --surface:#0f1722; --surface-raised:#131e2b; --line:#253447;
+      --muted:#91a2b7; --text:#eef4fc; --green:#60e0a7; --red:#ff818a;
+      --blue:#77b7ff; --purple:#bb9aff; --shadow:0 18px 48px #02060b66;
+    }
     * { box-sizing:border-box }
-    body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 ui-sans-serif,system-ui,sans-serif }
-    header { padding:30px max(24px,calc((100vw - 1180px)/2)); border-bottom:1px solid var(--line); background:linear-gradient(120deg,#101d2b,#10151e) }
-    header h1 { margin:0; font-size:26px; letter-spacing:-.03em }
-    header p { margin:5px 0 0; color:var(--muted) }
-    main { max-width:1180px; margin:24px auto; padding:0 20px; display:grid; gap:18px }
-    .row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px }
-    section,.stat { border:1px solid var(--line); border-radius:12px; background:var(--panel); padding:18px }
-    h2 { font-size:16px; margin:0 0 14px }
-    label { display:block; font-size:13px; color:var(--muted); margin:10px 0 5px }
-    input,textarea,button { width:100%; border:1px solid var(--line); border-radius:7px; color:var(--text); background:#0b1119; padding:10px 11px; font:inherit }
-    textarea { min-height:80px; resize:vertical }
-    button { margin-top:12px; border:0; background:#2463a5; font-weight:650; cursor:pointer }
-    button.secondary { background:#283746 }
-    button.danger { background:#7e343d }
-    button:hover:not(:disabled) { filter:brightness(1.15) }
-    button:focus-visible,input:focus-visible,textarea:focus-visible { outline:2px solid var(--blue); outline-offset:2px }
-    button:disabled { opacity:.45; cursor:not-allowed }
-    .stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px }
-    .stat span { color:var(--muted); font-size:12px; display:block }
-    .stat strong { font-size:20px; display:block; margin-top:5px }
-    .token { overflow-wrap:anywhere; color:var(--green); font:12px/1.6 ui-monospace,monospace; margin-top:12px }
-    pre { margin:0; max-height:430px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:12px/1.6 ui-monospace,monospace; color:#d5e0ed }
-    .event { border-top:1px solid var(--line); padding:12px 0 }
-    .event:first-child { border-top:0 }
-    .event strong { color:var(--blue) }
-    .hint,.status { color:var(--muted); font-size:13px }
-    .good { color:var(--green) }.bad { color:var(--red) }
-    .status { min-height:20px; margin:9px 0 0 }
-    .review { margin-top:10px; padding:12px; border:1px solid var(--line); border-radius:8px; background:#0b1119 }
+    body {
+      min-width:320px; margin:0; color:var(--text);
+      background:radial-gradient(ellipse at 50% -24%,#18304a 0,transparent 48%),var(--bg);
+      font:15px/1.55 ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    }
+    a { color:var(--blue); text-decoration:none }
+    a:hover { color:#a5d0ff }
+    .site-header { border-bottom:1px solid #253447aa; background:#080d14cc; backdrop-filter:blur(16px) }
+    .topbar { max-width:1200px; min-height:72px; margin:auto; padding:12px 24px; display:flex; align-items:center; justify-content:space-between }
+    .brand { display:flex; align-items:center; gap:12px; color:var(--text); font-weight:750; letter-spacing:-.025em }
+    .brand-mark { width:38px; height:38px; display:grid; place-items:center; border:1px solid #3b5978; border-radius:12px; color:var(--blue); background:linear-gradient(145deg,#1b3550,#101923); box-shadow:inset 0 1px #ffffff12 }
+    .brand small { display:block; color:var(--muted); font-size:10px; font-weight:600; letter-spacing:.12em; text-transform:uppercase }
+    .docs-link { font-size:13px; font-weight:650 }
+    main { width:min(1200px,100%); margin:0 auto; padding:34px 24px 56px; display:grid; gap:18px }
+    .hero { display:flex; align-items:flex-end; justify-content:space-between; gap:24px; padding:12px 2px 6px }
+    .eyebrow { margin:0 0 9px; color:var(--green); font-size:11px; font-weight:750; letter-spacing:.14em; text-transform:uppercase }
+    .hero h1 { margin:0; font-size:clamp(29px,4vw,42px); line-height:1.08; letter-spacing:-.045em }
+    .hero p:last-child { max-width:700px; margin:12px 0 0; color:var(--muted) }
+    .live-badge,.pill { display:inline-flex; align-items:center; gap:8px; border:1px solid var(--line); border-radius:999px; padding:6px 10px; color:var(--muted); background:#ffffff05; font-size:11px; font-weight:700; white-space:nowrap }
+    .live-badge::before { width:7px; height:7px; content:""; border-radius:50%; background:var(--green); box-shadow:0 0 12px #60e0a766 }
+    .live-badge.bad::before { background:var(--red); box-shadow:0 0 12px #ff818a66 }
+    .panel,.stat { min-width:0; border:1px solid var(--line); border-radius:15px; background:linear-gradient(150deg,#111b28f2,#0e1620f2); box-shadow:var(--shadow) }
+    .panel { padding:22px }
+    .panel-header { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; margin-bottom:16px }
+    .panel h2 { margin:0; font-size:16px; letter-spacing:-.015em }
+    .panel-header p { margin:4px 0 0; color:var(--muted); font-size:12px }
+    .access { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:14px }
+    .field { min-width:0 }
+    label { display:block; margin:0 0 6px; color:#bfccdc; font-size:12px; font-weight:650 }
+    input,textarea,button { min-height:43px; border:1px solid #2a3a4e; border-radius:9px; color:var(--text); background:#090f17; padding:10px 12px; font:inherit }
+    input,textarea { width:100%; transition:border-color .16s,box-shadow .16s }
+    input::placeholder,textarea::placeholder { color:#65778d }
+    textarea { min-height:106px; resize:vertical }
+    input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible { outline:2px solid var(--blue); outline-offset:2px }
+    input:focus,textarea:focus { border-color:#5799de; box-shadow:0 0 0 3px #4c9beb20 }
+    button { width:100%; border:1px solid transparent; background:linear-gradient(135deg,#237cce,#2262ad); font-weight:700; cursor:pointer; transition:filter .15s,transform .15s,border-color .15s }
+    button:hover:not(:disabled) { filter:brightness(1.13); transform:translateY(-1px) }
+    button.secondary { border-color:#34465b; background:#1b2938 }
+    button.danger { border-color:#733f4b; background:#4d2730 }
+    button:disabled { opacity:.48; cursor:not-allowed }
+    .access button { width:auto; min-width:160px; margin:0 }
+    .hint,.status { color:var(--muted); font-size:12px }
+    .status { min-height:20px; margin:12px 0 0 }
+    .good { color:var(--green)!important }.bad { color:var(--red)!important }
+    .stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px }
+    .stat { position:relative; overflow:hidden; padding:17px 19px }
+    .stat::after { position:absolute; top:-28px; right:-20px; width:95px; height:95px; content:""; border-radius:50%; background:#4da4ff0d; filter:blur(2px) }
+    .stat span { display:block; color:var(--muted); font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase }
+    .stat strong { display:block; margin-top:7px; font-size:26px; line-height:1.1; letter-spacing:-.04em }
+    .workflow-grid,.data-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px }
+    .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px }
+    .span-two { grid-column:1/-1 }
+    .panel button { margin-top:13px }
+    .field-spaced { margin-top:13px }
+    .token { overflow-wrap:anywhere; color:var(--green); font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace; margin-top:12px }
+    pre { margin:0; max-height:430px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; color:#d5e0ed; font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace }
+    .event { border-top:1px solid #253447aa; padding:14px 0 }
+    .event:first-child { border-top:0; padding-top:2px }
+    .event strong { color:#a8d1ff; font-size:13px }
+    .event strong + .pill { margin-left:8px; vertical-align:middle }
+    .event-detail { margin-top:4px; color:#9baec3; font-size:12px; overflow-wrap:anywhere }
+    .event button { margin-top:10px }
+    .feed { max-height:430px; overflow:auto; padding-right:4px; scrollbar-color:#32465e transparent; scrollbar-width:thin }
+    .empty { border:1px dashed #314257; border-radius:10px; padding:18px; color:var(--muted); font-size:13px; text-align:center }
+    .review { margin-top:10px; padding:12px; border:1px solid var(--line); border-radius:10px; background:#090f17 }
     .review pre { margin-top:8px }
-    details summary { cursor:pointer; color:var(--blue); margin-top:10px }
+    details summary { cursor:pointer; color:var(--blue); margin-top:12px; font-size:13px; font-weight:650 }
     .credential { max-height:130px; overflow:auto; user-select:all; margin-top:8px }
-    @media(max-width:720px) { .row,.stats { grid-template-columns:1fr } header { padding:22px 20px } }
+    .passport-info { border-color:#32435a; background:linear-gradient(145deg,#121c2a,#101722) }
+    .footer-note { padding:0 4px; color:#75879c; font-size:11px }
+    @media(max-width:760px) {
+      main { padding:25px 16px 40px }
+      .topbar { min-height:64px; padding:10px 16px }
+      .hero { align-items:flex-start; flex-direction:column; gap:16px }
+      .access { grid-template-columns:1fr }
+      .access button { width:100% }
+    }
+    @media(max-width:600px) {
+      .workflow-grid,.data-grid,.stats,.form-grid { grid-template-columns:1fr }
+      .span-two { grid-column:auto }
+      .panel { padding:17px }
+      .stat { padding:15px 17px }
+      .stat strong { font-size:23px }
+    }
+    @media(prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; transition:none!important } }
   </style>
 </head>
 <body>
-  <header>
-    <h1>AgentLedger</h1>
-    <p>Identity-checked tool calls. Policy before execution. A tamper-evident trail with rollback.</p>
+  <header class="site-header">
+    <div class="topbar">
+      <a class="brand" href="/" aria-label="AgentLedger dashboard">
+        <span class="brand-mark" aria-hidden="true">A</span>
+        <span>AgentLedger<small>Agent security runtime</small></span>
+      </a>
+      <a class="docs-link" href="/docs">API reference <span aria-hidden="true">↗</span></a>
+    </div>
   </header>
   <main>
-    <section>
-      <h2>Administrator access</h2>
-      <label for="admin">Admin token</label>
-      <input id="admin" type="password" autocomplete="off" placeholder="Set AGENTLEDGER_ADMIN_TOKEN">
-      <button class="secondary" id="refresh">Refresh ledger and approvals</button>
-      <p class="hint">The token is kept in this tab only and is never saved to browser storage.</p>
+    <section class="hero">
+      <div>
+        <p class="eyebrow">Policy · approval · audit</p>
+        <h1>Agent activity, under control.</h1>
+        <p>Issue scoped identities, review writes before execution, and verify every action against a tamper-evident ledger.</p>
+      </div>
+      <span class="live-badge" id="api-health">Connecting to runtime</span>
+    </section>
+    <section class="panel">
+      <div class="panel-header">
+        <div><h2>Administrator access</h2><p>Authenticate to inspect the ledger and manage pending actions.</p></div>
+      </div>
+      <div class="access">
+        <div class="field">
+          <label for="admin">Admin token</label>
+          <input id="admin" type="password" autocomplete="off" placeholder="Enter AGENTLEDGER_ADMIN_TOKEN">
+        </div>
+        <button class="secondary" id="refresh">Refresh dashboard</button>
+      </div>
+      <p class="hint">Your token stays in this tab and is never written to browser storage.</p>
       <div id="status" class="status" role="status" aria-live="polite"></div>
     </section>
     <div class="stats">
@@ -61,14 +138,19 @@
       <div class="stat"><span>Recorded events</span><strong id="event-count">—</strong></div>
       <div class="stat"><span>Pending approvals</span><strong id="approval-count">—</strong></div>
     </div>
-    <div class="row">
-      <section>
-        <h2>Issue a short-lived passport</h2>
-        <label for="owner">Owner / service</label><input id="owner" value="demo-team">
-        <label for="sponsor">Human sponsor</label><input id="sponsor" value="security@example.com">
-        <label for="model">Model version</label><input id="model" value="demo-model-v1">
-        <label for="prompt">Prompt version</label><input id="prompt" value="demo-prompt-v1">
-        <button id="issue">Issue 15-minute demo passport</button>
+    <div class="workflow-grid">
+      <section class="panel">
+        <div class="panel-header">
+          <div><h2>Issue an agent passport</h2><p>Short-lived identity with explicit tools and data scopes.</p></div>
+          <span class="pill">15 min</span>
+        </div>
+        <div class="form-grid">
+          <div class="field"><label for="owner">Owner / service</label><input id="owner" value="demo-team" maxlength="200"></div>
+          <div class="field"><label for="sponsor">Human sponsor</label><input id="sponsor" value="security@example.com" maxlength="200"></div>
+          <div class="field"><label for="model">Model version</label><input id="model" value="demo-model-v1" maxlength="200"></div>
+          <div class="field"><label for="prompt">Prompt version</label><input id="prompt" value="demo-prompt-v1" maxlength="200"></div>
+        </div>
+        <button id="issue">Issue demo passport</button>
         <div id="passport" class="token"></div>
         <details id="passportDetails" hidden>
           <summary>Show signed passport</summary>
@@ -76,19 +158,32 @@
           <button class="secondary" id="copyPassport">Copy passport</button>
         </details>
       </section>
-      <section>
-        <h2>Request a reversible file write</h2>
-        <label for="path">Workspace-relative path</label><input id="path" value="demo/hello.txt">
-        <label for="content">New content</label><textarea id="content">AgentLedger demo write</textarea>
+      <section class="panel">
+        <div class="panel-header">
+          <div><h2>Request a file write</h2><p>Preview the intended workspace change.</p></div>
+          <span class="pill">Approval required</span>
+        </div>
+        <div class="field"><label for="path">Workspace-relative path</label><input id="path" value="demo/hello.txt" maxlength="500"></div>
+        <div class="field field-spaced"><label for="content">New content</label><textarea id="content" maxlength="1000000">AgentLedger demo write</textarea></div>
         <button id="write">Submit for human approval</button>
-        <p class="hint">Writes are never executed until approved. The runtime snapshots previous contents before applying them.</p>
+        <p class="hint">Writes are queued for review and are not executed until an administrator approves them.</p>
       </section>
     </div>
-    <div class="row">
-      <section><h2>Approvals</h2><div id="approvals" class="hint">Enter an admin token and refresh.</div></section>
-      <section><h2>Hash-chained action ledger</h2><div id="events" class="hint">Enter an admin token and refresh.</div></section>
+    <div class="data-grid">
+      <section class="panel">
+        <div class="panel-header"><div><h2>Approval queue</h2><p>Review exact write intent before execution.</p></div></div>
+        <div id="approvals" class="feed"><div class="empty">Authenticate and refresh to load approvals.</div></div>
+      </section>
+      <section class="panel">
+        <div class="panel-header"><div><h2>Action ledger</h2><p>Hash-chained events, newest first.</p></div></div>
+        <div id="events" class="feed"><div class="empty">Authenticate and refresh to load events.</div></div>
+      </section>
     </div>
-    <section><h2>Passport in this tab</h2><pre id="claims">No passport issued yet.</pre></section>
+    <section class="panel passport-info">
+      <div class="panel-header"><div><h2>Passport claims</h2><p>Identity metadata for the active passport in this tab.</p></div></div>
+      <pre id="claims">No passport issued yet.</pre>
+    </section>
+    <p class="footer-note">AgentLedger dashboard · Admin credentials are sent only to this service over the current connection.</p>
   </main>
   <script>
     let activePassport = "";
@@ -98,6 +193,20 @@
       $("status").textContent = message;
       $("status").className = `status ${error ? "bad" : "good"}`;
     };
+    async function withBusy(button, action, busyText = "Working…") {
+      if (!button || button.disabled) return;
+      const originalText = button.textContent;
+      button.disabled = true;
+      button.setAttribute("aria-busy", "true");
+      button.textContent = busyText;
+      try {
+        await action();
+      } finally {
+        button.disabled = false;
+        button.removeAttribute("aria-busy");
+        button.textContent = originalText;
+      }
+    }
     async function api(path, options = {}) {
       const response = await fetch(path, options);
       const body = (response.headers.get("content-type") || "").includes("json")
@@ -106,7 +215,7 @@
       if (!response.ok) throw new Error(body.detail || `HTTP ${response.status}`);
       return body;
     }
-    async function refresh() {
+    async function refreshDashboard() {
       try {
         const [verify, events, approvals] = await Promise.all([
           api("/v1/ledger/verify", { headers: adminHeaders() }),
@@ -119,15 +228,24 @@
         const pending = approvals.filter(item => item.status === "pending");
         $("approval-count").textContent = pending.length;
         $("approvals").replaceChildren();
-        if (!approvals.length) $("approvals").textContent = "No approvals yet.";
+        if (!approvals.length) {
+          const empty = document.createElement("div");
+          empty.className = "empty";
+          empty.textContent = "No approvals yet.";
+          $("approvals").append(empty);
+        }
         for (const item of approvals) {
           const box = document.createElement("div");
-          box.className = "event";
+          box.className = "event approval-card";
           const title = document.createElement("strong");
-          title.textContent = `${item.tool} · ${item.status}`;
+          title.textContent = item.tool;
           const detail = document.createElement("div");
+          detail.className = "event-detail";
           detail.textContent = `Agent ${item.agent_id} · ${item.arguments.path || "file write"} · ${item.content_bytes} bytes`;
-          box.append(title, detail);
+          const badge = document.createElement("span");
+          badge.className = "pill";
+          badge.textContent = item.status;
+          box.append(title, badge, detail);
           if (item.status === "pending") {
             const review = document.createElement("button");
             review.className = "secondary";
@@ -145,40 +263,47 @@
             review.onclick = async () => {
               try {
                 const full = await api(`/v1/approvals/${item.approval_id}`, { headers: adminHeaders() });
-                content.textContent = JSON.stringify(full, null, 2);
+                content.textContent = JSON.stringify(full.arguments, null, 2);
                 reviewPanel.replaceChildren(content);
                 reviewPanel.hidden = false;
                 approve.disabled = false;
                 review.textContent = "Refresh reviewed write";
               } catch (error) { showStatus(error.message, true); }
             };
-            approve.onclick = () => decide(item.approval_id, "approve");
-            deny.onclick = () => decide(item.approval_id, "deny");
+            approve.onclick = () => decide(item.approval_id, "approve", approve);
+            deny.onclick = () => decide(item.approval_id, "deny", deny);
             box.append(review, reviewPanel, approve, deny);
           }
           $("approvals").append(box);
         }
         $("events").replaceChildren();
+        if (!events.length) {
+          const empty = document.createElement("div");
+          empty.className = "empty";
+          empty.textContent = "No ledger events yet.";
+          $("events").append(empty);
+        }
         for (const item of [...events].reverse()) {
           const box = document.createElement("div");
           box.className = "event";
           const title = document.createElement("strong");
           title.textContent = `#${item.sequence} ${item.kind}`;
           const detail = document.createElement("div");
+          detail.className = "event-detail";
           detail.textContent = `${new Date(item.created_at).toLocaleString()} · ${JSON.stringify(item.payload)} · hash ${item.event_hash.slice(0, 16)}…`;
           box.append(title, detail);
           if (item.kind === "tool_executed" && item.payload.tool === "write_file") {
             const undo = document.createElement("button");
             undo.className = "secondary";
             undo.textContent = "Undo this write";
-            undo.onclick = async () => {
+            undo.onclick = () => withBusy(undo, async () => {
               if (!window.confirm(`Undo file write #${item.sequence}?`)) return;
               try {
                 await api(`/v1/actions/${item.sequence}/undo`, { method: "POST", headers: adminHeaders() });
                 showStatus(`Rolled back action #${item.sequence}.`);
                 await refresh();
               } catch (error) { showStatus(error.message, true); }
-            };
+            }, "Undoing…");
             box.append(undo);
           }
           $("events").append(box);
@@ -186,18 +311,23 @@
         showStatus("Ledger and approvals loaded.");
       } catch (error) { showStatus(error.message, true); }
     }
-    async function decide(id, decision) {
+    async function refresh() {
+      await withBusy($("refresh"), refreshDashboard, "Refreshing…");
+    }
+    async function decide(id, decision, button) {
       if (decision === "approve" && !window.confirm("This will execute the reviewed file write now. Continue?")) return;
-      try {
-        await api(`/v1/approvals/${id}/decision`, {
-          method: "POST", headers: adminHeaders(), body: JSON.stringify({ decision })
-        });
-        showStatus(`Approval ${decision}d.`);
-        await refresh();
-      } catch (error) { showStatus(error.message, true); }
+      await withBusy(button, async () => {
+        try {
+          await api(`/v1/approvals/${id}/decision`, {
+            method: "POST", headers: adminHeaders(), body: JSON.stringify({ decision })
+          });
+          showStatus(`Approval ${decision}d.`);
+          await refresh();
+        } catch (error) { showStatus(error.message, true); }
+      }, decision === "approve" ? "Approving…" : "Denying…");
     }
     $("refresh").onclick = refresh;
-    $("issue").onclick = async () => {
+    $("issue").onclick = () => withBusy($("issue"), async () => {
       try {
         const issued = await api("/v1/passports", {
           method: "POST", headers: adminHeaders(),
@@ -216,8 +346,8 @@
         showStatus("Passport issued and recorded.");
         await refresh();
       } catch (error) { showStatus(error.message, true); }
-    };
-    $("write").onclick = async () => {
+    }, "Issuing…");
+    $("write").onclick = () => withBusy($("write"), async () => {
       if (!activePassport) return showStatus("Issue a passport in this tab first.", true);
       try {
         const result = await api("/v1/tools/call", {
@@ -231,13 +361,23 @@
         showStatus(`Write queued for approval ${result.approval_id}.`);
         await refresh();
       } catch (error) { showStatus(error.message, true); }
-    };
+    }, "Submitting…");
     $("copyPassport").onclick = async () => {
       try {
         await navigator.clipboard.writeText(activePassport);
         showStatus("Passport copied. Treat it as a secret bearer credential.");
       } catch (error) { showStatus(`Could not access clipboard: ${error.message}`, true); }
     };
+    async function checkHealth() {
+      try {
+        await api("/health");
+        $("api-health").textContent = "Runtime online";
+      } catch {
+        $("api-health").textContent = "Runtime unavailable";
+        $("api-health").classList.add("bad");
+      }
+    }
+    checkHealth();
   </script>
 </body>
 </html>

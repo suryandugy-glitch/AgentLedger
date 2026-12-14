@@ -11,6 +11,11 @@ def test_dashboard_serves_reviewable_demo(runtime):
     assert response.status_code == 200
     assert "AgentLedger" in response.text
     assert "Review full write" in response.text
+    assert "Workspace Scout" in response.text
+    assert "Approval Writer" in response.text
+    favicon = runtime.get("/static/favicon.svg")
+    assert favicon.status_code == 200
+    assert "<svg" in favicon.text
     assert runtime.get("/health").json()["status"] == "ok"
 
 

@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Monitor AgentLedger policy decisions, approvals, and tamper-evident audit events.">
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <title>AgentLedger · Control plane</title>
   <style>
     :root {
@@ -42,12 +43,12 @@
     .access { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:14px }
     .field { min-width:0 }
     label { display:block; margin:0 0 6px; color:#bfccdc; font-size:12px; font-weight:650 }
-    input,textarea,button { min-height:43px; border:1px solid #2a3a4e; border-radius:9px; color:var(--text); background:#090f17; padding:10px 12px; font:inherit }
-    input,textarea { width:100%; transition:border-color .16s,box-shadow .16s }
+    input,textarea,select,button { min-height:43px; border:1px solid #2a3a4e; border-radius:9px; color:var(--text); background:#090f17; padding:10px 12px; font:inherit }
+    input,textarea,select { width:100%; transition:border-color .16s,box-shadow .16s }
     input::placeholder,textarea::placeholder { color:#65778d }
     textarea { min-height:106px; resize:vertical }
-    input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible { outline:2px solid var(--blue); outline-offset:2px }
-    input:focus,textarea:focus { border-color:#5799de; box-shadow:0 0 0 3px #4c9beb20 }
+    input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible { outline:2px solid var(--blue); outline-offset:2px }
+    input:focus,textarea:focus,select:focus { border-color:#5799de; box-shadow:0 0 0 3px #4c9beb20 }
     button { width:100%; border:1px solid transparent; background:linear-gradient(135deg,#237cce,#2262ad); font-weight:700; cursor:pointer; transition:filter .15s,transform .15s,border-color .15s }
     button:hover:not(:disabled) { filter:brightness(1.13); transform:translateY(-1px) }
     button.secondary { border-color:#34465b; background:#1b2938 }
@@ -79,6 +80,7 @@
     .empty { border:1px dashed #314257; border-radius:10px; padding:18px; color:var(--muted); font-size:13px; text-align:center }
     .review { margin-top:10px; padding:12px; border:1px solid var(--line); border-radius:10px; background:#090f17 }
     .review pre { margin-top:8px }
+    .bot-result { max-height:150px; margin-top:12px; padding:12px; border:1px solid #253447aa; border-radius:10px; background:#090f17 }
     details summary { cursor:pointer; color:var(--blue); margin-top:12px; font-size:13px; font-weight:650 }
     .credential { max-height:130px; overflow:auto; user-select:all; margin-top:8px }
     .passport-info { border-color:#32435a; background:linear-gradient(145deg,#121c2a,#101722) }
@@ -141,32 +143,41 @@
     <div class="workflow-grid">
       <section class="panel">
         <div class="panel-header">
-          <div><h2>Issue an agent passport</h2><p>Short-lived identity with explicit tools and data scopes.</p></div>
-          <span class="pill">15 min</span>
+          <div><h2>Launch a demo bot</h2><p>Scoped example agents exercise the real policy and approval flow.</p></div>
+          <span class="pill">No model key needed</span>
         </div>
+        <div class="field">
+          <label for="bot-profile">Bot profile</label>
+          <select id="bot-profile">
+            <option value="scout">Workspace Scout · read-only</option>
+            <option value="writer">Approval Writer · human-approved writes</option>
+          </select>
+        </div>
+        <p id="bot-description" class="hint">Lists files in the workspace with read-only access. Cannot write or change files.</p>
         <div class="form-grid">
           <div class="field"><label for="owner">Owner / service</label><input id="owner" value="demo-team" maxlength="200"></div>
           <div class="field"><label for="sponsor">Human sponsor</label><input id="sponsor" value="security@example.com" maxlength="200"></div>
           <div class="field"><label for="model">Model version</label><input id="model" value="demo-model-v1" maxlength="200"></div>
           <div class="field"><label for="prompt">Prompt version</label><input id="prompt" value="demo-prompt-v1" maxlength="200"></div>
         </div>
-        <button id="issue">Issue demo passport</button>
+        <button id="issue">Launch Workspace Scout</button>
+        <button id="run-bot" class="secondary" disabled>Run bot</button>
+        <pre id="bot-result" class="bot-result">Launch a bot to see its tool result here.</pre>
         <div id="passport" class="token"></div>
         <details id="passportDetails" hidden>
-          <summary>Show signed passport</summary>
+          <summary>Show signed bot passport</summary>
           <pre id="passportToken" class="credential"></pre>
           <button class="secondary" id="copyPassport">Copy passport</button>
         </details>
       </section>
       <section class="panel">
         <div class="panel-header">
-          <div><h2>Request a file write</h2><p>Preview the intended workspace change.</p></div>
-          <span class="pill">Approval required</span>
+          <div><h2>Writer bot input</h2><p>Used when the Approval Writer bot is running.</p></div>
+          <span class="pill">Workspace only</span>
         </div>
         <div class="field"><label for="path">Workspace-relative path</label><input id="path" value="demo/hello.txt" maxlength="500"></div>
         <div class="field field-spaced"><label for="content">New content</label><textarea id="content" maxlength="1000000">AgentLedger demo write</textarea></div>
-        <button id="write">Submit for human approval</button>
-        <p class="hint">Writes are queued for review and are not executed until an administrator approves them.</p>
+        <p class="hint">The Approval Writer can only queue changes here. A human must review and approve each write.</p>
       </section>
     </div>
     <div class="data-grid">
@@ -187,6 +198,26 @@
   </main>
   <script>
     let activePassport = "";
+    let activeBot = "";
+    const botProfiles = {
+      scout: {
+        name: "Workspace Scout",
+        description: "Lists workspace files with read-only access. It cannot write or change files.",
+        tools: ["list_files", "read_file"],
+        scopes: ["filesystem:read"],
+        call: () => ({ name: "list_files", arguments: {} })
+      },
+      writer: {
+        name: "Approval Writer",
+        description: "Requests a workspace file write. Every write waits for a human administrator to review and approve it.",
+        tools: ["write_file"],
+        scopes: ["filesystem:write"],
+        call: () => ({
+          name: "write_file",
+          arguments: { path: $("path").value, content: $("content").value }
+        })
+      }
+    };
     const $ = (id) => document.getElementById(id);
     const adminHeaders = () => ({ "X-Admin-Token": $("admin").value, "Content-Type": "application/json" });
     const showStatus = (message, error = false) => {
@@ -327,41 +358,61 @@
       }, decision === "approve" ? "Approving…" : "Denying…");
     }
     $("refresh").onclick = refresh;
+    function updateBotProfile() {
+      const profile = botProfiles[$("bot-profile").value];
+      activePassport = "";
+      activeBot = "";
+      $("bot-description").textContent = profile.description;
+      $("issue").textContent = `Launch ${profile.name}`;
+      $("run-bot").textContent = "Run bot";
+      $("run-bot").disabled = true;
+      $("passport").textContent = "";
+      $("passportDetails").hidden = true;
+      $("bot-result").textContent = `Launch ${profile.name} to issue its scoped passport.`;
+      $("claims").textContent = "No bot passport issued yet.";
+    }
+    $("bot-profile").onchange = updateBotProfile;
     $("issue").onclick = () => withBusy($("issue"), async () => {
       try {
+        const profile = botProfiles[$("bot-profile").value];
         const issued = await api("/v1/passports", {
           method: "POST", headers: adminHeaders(),
           body: JSON.stringify({
             owner: $("owner").value, sponsor: $("sponsor").value,
             model_version: $("model").value, prompt_version: $("prompt").value,
-            permitted_tools: ["write_file", "read_file", "list_files"],
-            data_scopes: ["filesystem:read", "filesystem:write"], expires_in: 900
+            permitted_tools: profile.tools,
+            data_scopes: profile.scopes, expires_in: 900
           })
         });
         activePassport = issued.passport;
-        $("passport").textContent = `Signed passport issued for ${issued.claims.sub} (expires ${new Date(issued.claims.exp * 1000).toLocaleTimeString()}).`;
+        activeBot = $("bot-profile").value;
+        $("passport").textContent = `${profile.name} passport ready · expires ${new Date(issued.claims.exp * 1000).toLocaleTimeString()}.`;
         $("passportToken").textContent = activePassport;
         $("passportDetails").hidden = false;
+        $("run-bot").disabled = false;
+        $("run-bot").textContent = `Run ${profile.name}`;
+        $("bot-result").textContent = `${profile.name} is ready. Run it to call its permitted tool.`;
         $("claims").textContent = JSON.stringify(issued.claims, null, 2);
-        showStatus("Passport issued and recorded.");
+        showStatus(`${profile.name} launched with scoped access.`);
         await refresh();
       } catch (error) { showStatus(error.message, true); }
     }, "Issuing…");
-    $("write").onclick = () => withBusy($("write"), async () => {
-      if (!activePassport) return showStatus("Issue a passport in this tab first.", true);
+    $("run-bot").onclick = () => withBusy($("run-bot"), async () => {
+      if (!activePassport || !activeBot) return showStatus("Launch a demo bot first.", true);
       try {
+        const profile = botProfiles[activeBot];
         const result = await api("/v1/tools/call", {
           method: "POST",
           headers: { Authorization: `Bearer ${activePassport}`, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: "write_file",
-            arguments: { path: $("path").value, content: $("content").value }
-          })
+          body: JSON.stringify(profile.call())
         });
-        showStatus(`Write queued for approval ${result.approval_id}.`);
+        $("bot-result").textContent = JSON.stringify(result, null, 2);
+        showStatus(result.status === "approval_required"
+          ? `Write queued for human approval ${result.approval_id}.`
+          : `${profile.name} completed its tool call.`);
         await refresh();
       } catch (error) { showStatus(error.message, true); }
-    }, "Submitting…");
+    }, "Running…");
     $("copyPassport").onclick = async () => {
       try {
         await navigator.clipboard.writeText(activePassport);
@@ -377,6 +428,7 @@
         $("api-health").classList.add("bad");
       }
     }
+    updateBotProfile();
     checkHealth();
   </script>
 </body>

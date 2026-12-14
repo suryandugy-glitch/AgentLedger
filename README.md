@@ -2,16 +2,15 @@
 
 **A passport, flight recorder, and circuit breaker for AI agents.** AgentLedger puts an identity-checked policy gate between an agent and its tools, records actions in a tamper-evident hash chain, requires a human to approve writes, and can safely reverse a file write.
 
+## Run AgentLedger in one click
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/suryandugy-glitch/AgentLedger)
+
+Render uses the included `render.yaml` blueprint to build the Docker image, create a hosted web service, generate an admin token, and deploy it. After deployment, open the service URL to see the dashboard. The admin token is available in the service's **Environment** settings for admin API requests. Each push to `main` triggers a new Render deployment.
+
+The GitHub Actions workflow runs the test suite and builds the Docker image on pushes to `main` and pull requests.
+
 > **MVP status:** this is a runnable, single-service MVP with signed Ed25519 passports, a scope-enforcing tool proxy, a PostgreSQL-backed hash-chained event ledger, human approvals, reversible workspace file writes, a small dashboard, and a JSON-RPC `tools/call` bridge. It is not a full MCP transport implementation, does not yet integrate LangGraph/CrewAI/OpenAI Agents SDK, and uses an in-process policy engine rather than OPA/Cedar. The file adapter is the only write integration.
-
-## What works today
-
-- **Agent passports:** short-lived signed credentials identify an agent, owner, model and prompt versions, sponsor, permitted tools, scopes, and expiry.
-- **Intent firewall:** every proxied call requires a valid passport and is checked against tool and data-scope grants before execution. Denials are recorded.
-- **Append-only action ledger:** each event includes its predecessor hash and a SHA-256 hash over canonical event fields. The verifier checks the full chain and its stored head.
-- **Human approval:** `write_file` calls are queued; they never execute until an administrator approves them.
-- **Reversible writes:** the runtime snapshots prior file contents and only rolls back if the current file still matches the version AgentLedger wrote, preventing clobbering later edits.
-- **Dashboard:** issue a demo passport, queue and approve a write, inspect the ledger, verify the chain, and undo a write at `/`.
 
 ## Run locally
 
@@ -107,7 +106,7 @@ The tests cover signed identity attribution, scope enforcement, workspace path t
 - The approval table temporarily stores pending tool arguments because the approved operation must execute later. The dashboard redacts file contents, but database and filesystem access must still be restricted.
 - The ledger detects modification of stored event payloads and broken links. A database administrator who can rewrite the entire database and head can recompute the chain; export or anchor ledger heads to an independently controlled store for stronger tamper resistance.
 - Rollback snapshots are local files in the configured snapshot directory. Back them up and protect them with the same care as the workspace.
-- The MVP does not claim sub-50 ms p95 policy latency or production-grade isolation. Measure under the intended database, workload, and network before using it as a control.
+- The MVP does not claim sub-50 ms p95 policy latency or production-grade isolation. Measure under the intended database, workload, and network before using this as a control.
 
 ## Next milestones
 

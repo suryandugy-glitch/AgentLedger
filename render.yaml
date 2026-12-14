@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: agentledger
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: AGENTLEDGER_ADMIN_TOKEN
+        generateValue: true
+      - key: AGENTLEDGER_WORKSPACE
+        value: /srv/agentledger/workspace
+      - key: AGENTLEDGER_SNAPSHOTS
+        value: /srv/agentledger/data/snapshots

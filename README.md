@@ -6,6 +6,8 @@
 
 [Open AgentLedger](https://agentledger-4oa8.onrender.com)
 
+The dashboard includes two runnable demo bots: **Workspace Scout** can only list and read workspace files, while **Approval Writer** can only request file writes, which remain blocked until a human approves them. These are deterministic demo clients; no external model or API key is required. Enter the admin token from Render's service **Environment** settings to launch bots and manage approvals.
+
 The free Render demo may sleep when idle, so the first request can take about 50 seconds to wake. Its SQLite database and workspace are temporary; do not use the demo for data that must persist.
 
 ## Run AgentLedger in one click
@@ -16,7 +18,7 @@ Render uses the included `render.yaml` blueprint to build the Docker image, crea
 
 The GitHub Actions workflow runs the test suite and builds the Docker image on pushes to `main` and pull requests.
 
-> **MVP status:** this is a runnable, single-service MVP with signed Ed25519 passports, a scope-enforcing tool proxy, a SQLAlchemy-backed hash-chained event ledger (SQLite by default; PostgreSQL when configured), human approvals, reversible workspace file writes, a small dashboard, and a JSON-RPC `tools/call` bridge. It is not a full MCP transport implementation, does not yet integrate LangGraph/CrewAI/OpenAI Agents SDK, and uses an in-process policy engine rather than OPA/Cedar. The file adapter is the only write integration.
+> **MVP status:** this is a runnable, single-service MVP with signed Ed25519 passports, a scope-enforcing tool proxy, a SQLAlchemy-backed hash-chained event ledger (SQLite by default; PostgreSQL when configured), human approvals, reversible workspace file writes, runnable scoped demo bots, a small dashboard, and a JSON-RPC `tools/call` bridge. It is not a full MCP transport implementation, does not yet integrate LangGraph/CrewAI/OpenAI Agents SDK, and uses an in-process policy engine rather than OPA/Cedar. The file adapter is the only write integration.
 
 ## Run locally
 

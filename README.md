@@ -6,15 +6,17 @@
 
 [Open AgentLedger](https://agentledger-4oa8.onrender.com)
 
+The free Render demo may sleep when idle, so the first request can take about 50 seconds to wake. Its SQLite database and workspace are temporary; do not use the demo for data that must persist.
+
 ## Run AgentLedger in one click
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/suryandugy-glitch/AgentLedger)
 
-Render uses the included `render.yaml` blueprint to build the Docker image, create a hosted web service, generate an admin token, and deploy it. After deployment, open the service URL to see the dashboard. The admin token is available in the service's **Environment** settings for admin API requests. Each push to `main` triggers a new Render deployment.
+Render uses the included `render.yaml` blueprint to build the Docker image, create a hosted web service, generate an admin token, and deploy it. The admin token is available in the service's **Environment** settings for admin API requests. Each push to `main` triggers a new Render deployment.
 
 The GitHub Actions workflow runs the test suite and builds the Docker image on pushes to `main` and pull requests.
 
-> **MVP status:** this is a runnable, single-service MVP with signed Ed25519 passports, a scope-enforcing tool proxy, a PostgreSQL-backed hash-chained event ledger, human approvals, reversible workspace file writes, a small dashboard, and a JSON-RPC `tools/call` bridge. It is not a full MCP transport implementation, does not yet integrate LangGraph/CrewAI/OpenAI Agents SDK, and uses an in-process policy engine rather than OPA/Cedar. The file adapter is the only write integration.
+> **MVP status:** this is a runnable, single-service MVP with signed Ed25519 passports, a scope-enforcing tool proxy, a SQLAlchemy-backed hash-chained event ledger (SQLite by default; PostgreSQL when configured), human approvals, reversible workspace file writes, a small dashboard, and a JSON-RPC `tools/call` bridge. It is not a full MCP transport implementation, does not yet integrate LangGraph/CrewAI/OpenAI Agents SDK, and uses an in-process policy engine rather than OPA/Cedar. The file adapter is the only write integration.
 
 ## Run locally
 
@@ -29,7 +31,7 @@ export AGENTLEDGER_SIGNING_KEY="$(python -c 'import base64,secrets; print(base64
 uvicorn agentledger.main:app --reload
 ```
 
-Open [http://localhost:8000](http://localhost:8000). The default local database is `./agentledger.db` (SQLite); production and Docker Compose use PostgreSQL. Startup fails if `AGENTLEDGER_ADMIN_TOKEN` is unset. The token is sent in the `X-Admin-Token` header. The signing key must be persisted across restarts or previously issued passports will no longer verify; if omitted, a new ephemeral key is generated at startup for local development.
+Open [http://localhost:8000](http://localhost:8000). The default local database is `./agentledger.db` (SQLite). Docker Compose configures PostgreSQL; other deployments can use PostgreSQL by setting `AGENTLEDGER_DATABASE_URL`. Startup fails if `AGENTLEDGER_ADMIN_TOKEN` is unset. The token is sent in the `X-Admin-Token` header. The signing key must be persisted across restarts or previously issued passports will no longer verify; if omitted, a new ephemeral key is generated at startup for local development.
 
 ### Docker Compose
 
@@ -110,6 +112,7 @@ The tests cover signed identity attribution, scope enforcement, workspace path t
 - The approval table temporarily stores pending tool arguments because the approved operation must execute later. The dashboard redacts file contents, but database and filesystem access must still be restricted.
 - The ledger detects modification of stored event payloads and broken links. A database administrator who can rewrite the entire database and head can recompute the chain; export or anchor ledger heads to an independently controlled store for stronger tamper resistance.
 - Rollback snapshots are local files in the configured snapshot directory. Back them up and protect them with the same care as the workspace.
+- The Render free demo uses ephemeral storage and may sleep when idle. Use persistent database and file storage for anything beyond a disposable demo.
 - The MVP does not claim sub-50 ms p95 policy latency or production-grade isolation. Measure under the intended database, workload, and network before using this as a control.
 
 ## Next milestones
